@@ -19,3 +19,9 @@ CREATE TABLE IF NOT EXISTS auditlens.sop_rules (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS auditlens.log_files (
+  log_id UUID PRIMARY KEY,
+  file_name TEXT,
+  file_type TEXT,
+  upload_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);

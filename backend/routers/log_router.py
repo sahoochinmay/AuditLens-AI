@@ -1,9 +1,11 @@
 from __future__ import annotations
 
-from typing import Any, Dict
+import uuid
+from typing import Any, Dict, List
 
 from fastapi import APIRouter, HTTPException, UploadFile, status
 
+from db.database import get_connection
 from services.log_parser import parse_log_file
 from services.vector_store import create_log_index
 
@@ -43,6 +45,25 @@ async def upload_logs(file: UploadFile) -> Dict[str, Any]:
       detail=f"Unsupported log file type: {content_type or ext}",
     )
 
+  log_id = uuid.uuid4()
+
+  conn = get_connection()
+  try:
+    with conn:
+      with conn.cursor() as cur:
+        cur.execute(
+          """
+          INSERT INTO auditlens.log_files (log_id, file_name, file_type)
+          VALUES (%s, %s, %s)
+          """,
+          (str(log_id), filename, file_type),
+        )
+  except Exception as exc:  # noqa: BLE001
+    raise HTTPException(
+      status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+      detail=f"Failed to store log metadata: {exc}",
+    ) from exc
+
   try:
     log_texts = parse_log_file(file_bytes, file_type=file_type)
   except ValueError as exc:
@@ -57,12 +78,45 @@ async def upload_logs(file: UploadFile) -> Dict[str, Any]:
     ) from exc
 
   try:
-    create_log_index(log_texts)
+    create_log_index(log_texts, log_id=str(log_id))
   except Exception as exc:  # noqa: BLE001
     raise HTTPException(
       status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
       detail=f"Failed to build log search index: {exc}",
     ) from exc
 
-  return {"logs_processed": len(log_texts)}
+  return {"log_id": str(log_id), "logs_processed": len(log_texts)}
+
+
+@router.get("")
+def list_logs() -> List[Dict[str, Any]]:
+  """
+  List uploaded log files (metadata only).
+  """
+  conn = get_connection()
+  try:
+    with conn:
+      with conn.cursor() as cur:
+        cur.execute(
+          """
+          SELECT log_id, file_name, upload_date
+          FROM auditlens.log_files
+          ORDER BY upload_date DESC
+          """
+        )
+        rows = cur.fetchall()
+  except Exception as exc:  # noqa: BLE001
+    raise HTTPException(
+      status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+      detail=f"Failed to fetch log files: {exc}",
+    ) from exc
+
+  return [
+    {
+      "log_id": str(log_id),
+      "file_name": file_name,
+      "upload_date": upload_date.isoformat() if upload_date is not None else None,
+    }
+    for log_id, file_name, upload_date in rows
+  ]
 
