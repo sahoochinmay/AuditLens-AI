@@ -1,0 +1,68 @@
+from __future__ import annotations
+
+from typing import Any, Dict
+
+from fastapi import APIRouter, HTTPException, UploadFile, status
+
+from services.log_parser import parse_log_file
+from services.vector_store import create_log_index
+
+
+router = APIRouter(prefix="/logs", tags=["logs"])
+
+
+@router.post("/upload-logs")
+async def upload_logs(file: UploadFile) -> Dict[str, Any]:
+  if not file.filename:
+    raise HTTPException(
+      status_code=status.HTTP_400_BAD_REQUEST,
+      detail="No file uploaded",
+    )
+
+  file_bytes = await file.read()
+  if not file_bytes:
+    raise HTTPException(
+      status_code=status.HTTP_400_BAD_REQUEST,
+      detail="Uploaded file is empty",
+    )
+
+  # Detect file type based on content type and extension.
+  content_type = (file.content_type or "").lower()
+  filename = file.filename
+  ext = ""
+  if "." in filename:
+    ext = filename.rsplit(".", 1)[-1].lower()
+
+  if "csv" in content_type or ext == "csv":
+    file_type = "csv"
+  elif "excel" in content_type or "spreadsheet" in content_type or ext in {"xlsx"}:
+    file_type = "xlsx"
+  else:
+    raise HTTPException(
+      status_code=status.HTTP_400_BAD_REQUEST,
+      detail=f"Unsupported log file type: {content_type or ext}",
+    )
+
+  try:
+    log_texts = parse_log_file(file_bytes, file_type=file_type)
+  except ValueError as exc:
+    raise HTTPException(
+      status_code=status.HTTP_400_BAD_REQUEST,
+      detail=str(exc),
+    ) from exc
+  except Exception as exc:  # noqa: BLE001
+    raise HTTPException(
+      status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+      detail=f"Failed to parse log file: {exc}",
+    ) from exc
+
+  try:
+    create_log_index(log_texts)
+  except Exception as exc:  # noqa: BLE001
+    raise HTTPException(
+      status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+      detail=f"Failed to build log search index: {exc}",
+    ) from exc
+
+  return {"logs_processed": len(log_texts)}
+
