@@ -2,9 +2,9 @@ import Sidebar from './Sidebar'
 
 function DashboardLayout({ children }) {
   return (
-    <div className="flex min-h-screen">
+    <div className="flex min-h-screen bg-slate-100">
       <Sidebar />
-      <main className="flex-1 bg-gray-50 min-h-screen p-8">
+      <main className="min-h-screen flex-1 bg-slate-100 p-8 text-slate-900">
         {children}
       </main>
     </div>
