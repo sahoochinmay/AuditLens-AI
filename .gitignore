@@ -8,6 +8,7 @@ build
 .env.production.local
 
 .venv
+vector_store
 
 .vscode
 .cursor
