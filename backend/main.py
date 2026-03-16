@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 
+from routers.compliance_router import router as compliance_router
 from routers.log_router import router as log_router
 from routers.sop_router import router as sop_router
 
@@ -14,6 +15,7 @@ app = FastAPI(
 
 app.include_router(sop_router)
 app.include_router(log_router)
+app.include_router(compliance_router)
 
 
 @app.get("/health")
