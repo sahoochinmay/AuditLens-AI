@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import Landing from './pages/Landing'
 import Dashboard from './pages/Dashboard'
 import SOPs from './pages/SOPs'
+import SOPDetail from './pages/SOPDetail'
 import Logs from './pages/Logs'
 import Analyze from './pages/Analyze'
 
@@ -12,6 +13,7 @@ function App() {
         <Route path="/" element={<Landing />} />
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/sops" element={<SOPs />} />
+        <Route path="/sops/:sopId" element={<SOPDetail />} />
         <Route path="/logs" element={<Logs />} />
         <Route path="/analyze" element={<Analyze />} />
       </Routes>

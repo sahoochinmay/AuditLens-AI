@@ -119,7 +119,7 @@ async def upload_sop(file: UploadFile) -> Dict[str, Any]:
 @router.get("/sops")
 def list_sops() -> List[Dict[str, Any]]:
   """
-  List uploaded SOP documents with basic metadata.
+  List uploaded SOP documents with basic metadata and rules count.
   """
   try:
     with connection() as conn:
@@ -127,9 +127,15 @@ def list_sops() -> List[Dict[str, Any]]:
         with conn.cursor() as cur:
           cur.execute(
             """
-            SELECT sop_id, sop_name, file_type, upload_date
-            FROM auditlens.sop_documents
-            ORDER BY upload_date DESC
+            SELECT d.sop_id, d.sop_name, d.file_type, d.upload_date,
+                   COALESCE(r.rules_count, 0) AS rules_count
+            FROM auditlens.sop_documents d
+            LEFT JOIN (
+              SELECT sop_id, COUNT(*)::int AS rules_count
+              FROM auditlens.sop_rules
+              GROUP BY sop_id
+            ) r ON d.sop_id = r.sop_id
+            ORDER BY d.upload_date DESC
             """
           )
           rows = cur.fetchall()
@@ -140,15 +146,85 @@ def list_sops() -> List[Dict[str, Any]]:
     ) from exc
 
   results: List[Dict[str, Any]] = []
-  for sop_id, sop_name, file_type, upload_date in rows:
+  for sop_id, sop_name, file_type, upload_date, rules_count in rows:
     results.append(
       {
         "sop_id": str(sop_id),
         "sop_name": sop_name,
         "file_type": file_type,
         "upload_date": upload_date.isoformat() if upload_date is not None else None,
+        "rules_count": rules_count,
       }
     )
 
   return results
+
+
+@router.get("/sops/{sop_id}")
+def get_sop_with_rules(sop_id: str) -> Dict[str, Any]:
+  """
+  Get a single SOP document with all its extracted rules.
+  """
+  try:
+    with connection() as conn:
+      with conn:
+        with conn.cursor() as cur:
+          cur.execute(
+            """
+            SELECT sop_id, sop_name, file_type, upload_date
+            FROM auditlens.sop_documents
+            WHERE sop_id = %s
+            """,
+            (sop_id,),
+          )
+          row = cur.fetchone()
+    if not row:
+      raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail=f"SOP with id {sop_id!r} not found",
+      )
+
+    sop_id_val, sop_name, file_type, upload_date = row
+
+    with connection() as conn:
+      with conn:
+        with conn.cursor() as cur:
+          cur.execute(
+            """
+            SELECT rule_id, activity, frequency, threshold, responsible_role, severity
+            FROM auditlens.sop_rules
+            WHERE sop_id = %s
+            ORDER BY created_at
+            """,
+            (sop_id,),
+          )
+          rule_rows = cur.fetchall()
+  except HTTPException:
+    raise
+  except Exception as exc:  # noqa: BLE001
+    raise HTTPException(
+      status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+      detail=f"Failed to fetch SOP: {exc}",
+    ) from exc
+
+  rules: List[Dict[str, Any]] = []
+  for rule_id, activity, frequency, threshold, responsible_role, severity in rule_rows:
+    rules.append(
+      {
+        "rule_id": str(rule_id),
+        "activity": activity or "",
+        "frequency": frequency or "",
+        "threshold": threshold or "",
+        "responsible_role": responsible_role or "",
+        "severity": severity or "",
+      }
+    )
+
+  return {
+    "sop_id": str(sop_id_val),
+    "sop_name": sop_name,
+    "file_type": file_type,
+    "upload_date": upload_date.isoformat() if upload_date is not None else None,
+    "rules": rules,
+  }
 
