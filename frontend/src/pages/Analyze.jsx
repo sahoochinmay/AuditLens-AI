@@ -248,46 +248,112 @@ function Analyze() {
 
         {results !== null && (
           <>
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-              <h2 className="text-lg font-semibold text-slate-900 mb-2">Inspection Readiness Score</h2>
-              <p className={`text-4xl font-bold ${scoreColorClass(computeReadinessScore(results))}`}>
-                {computeReadinessScore(results)} / 100
-              </p>
-            </section>
+            {/* Row 1: Score donut + Compliance pie */}
+            <div className="grid gap-6 sm:grid-cols-2">
+              <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+                <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500 mb-4">
+                  Inspection Readiness Score
+                </h2>
+                <div className="relative flex justify-center">
+                  <PieChart width={280} height={220}>
+                    <Pie
+                      data={[
+                        { name: 'Score', value: computeReadinessScore(results) },
+                        { name: 'Remaining', value: Math.max(0, 100 - computeReadinessScore(results)) },
+                      ]}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={70}
+                      outerRadius={85}
+                      paddingAngle={0}
+                      dataKey="value"
+                      startAngle={270}
+                      endAngle={-90}
+                    >
+                      <Cell fill={computeReadinessScore(results) > 85 ? '#10b981' : computeReadinessScore(results) >= 60 ? '#eab308' : '#ef4444'} />
+                      <Cell fill="#e2e8f0" />
+                    </Pie>
+                  </PieChart>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                    <span className={`text-3xl font-bold sm:text-4xl ${scoreColorClass(computeReadinessScore(results))}`}>
+                      {computeReadinessScore(results)}
+                    </span>
+                    <span className="text-xs font-medium text-slate-500">out of 100</span>
+                    <span className="mt-1 text-xs text-slate-500 max-w-[140px] text-center">
+                      {computeReadinessScore(results) >= 85 && 'Ready for inspection'}
+                      {computeReadinessScore(results) >= 60 && computeReadinessScore(results) < 85 && 'Review gaps'}
+                      {computeReadinessScore(results) < 60 && 'Address gaps'}
+                    </span>
+                  </div>
+                </div>
+              </section>
+              <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+                <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500 mb-4">
+                  Compliance Distribution
+                </h2>
+                <div className="flex justify-center">
+                  <PieChart width={280} height={220}>
+                    <Pie
+                      data={chartData}
+                      cx="50%"
+                      cy="50%"
+                      labelLine={false}
+                      outerRadius={80}
+                      dataKey="value"
+                    >
+                      {chartData.map((entry, index) => {
+                        const colorKey = index === 0 ? 'compliant' : index === 1 ? 'potential_gap' : 'no_evidence'
+                        return <Cell key={entry.name} fill={COMPLIANCE_CHART_COLORS[colorKey]} />
+                      })}
+                    </Pie>
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: 'white',
+                        border: '1px solid rgb(226, 232, 240)',
+                        borderRadius: '12px',
+                        color: 'rgb(15, 23, 42)',
+                        boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)',
+                      }}
+                      labelStyle={{ color: 'rgb(15, 23, 42)' }}
+                    />
+                    <Legend wrapperStyle={{ color: 'rgb(71, 85, 105)' }} />
+                  </PieChart>
+                </div>
+              </section>
+            </div>
 
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-              <h2 className="text-lg font-semibold text-slate-900 mb-4">Compliance Distribution</h2>
-              <div className="flex justify-center">
-                <PieChart width={360} height={300}>
-                  <Pie
-                    data={chartData}
-                    cx="50%"
-                    cy="50%"
-                    labelLine={false}
-                    outerRadius={100}
-                    dataKey="value"
-                  >
-                    {chartData.map((entry, index) => {
-                      const colorKey = index === 0 ? 'compliant' : index === 1 ? 'potential_gap' : 'no_evidence'
-                      return <Cell key={entry.name} fill={COMPLIANCE_CHART_COLORS[colorKey]} />
-                    })}
-                  </Pie>
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: 'white',
-                      border: '1px solid rgb(226, 232, 240)',
-                      borderRadius: '12px',
-                      color: 'rgb(15, 23, 42)',
-                      boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)',
-                    }}
-                    labelStyle={{ color: 'rgb(15, 23, 42)' }}
-                  />
-                  <Legend wrapperStyle={{ color: 'rgb(71 85 105)' }} />
-                </PieChart>
-              </div>
-            </section>
+            {/* Row 2: Compliant, No Evidence, Potential Gap cards */}
+            <div className="grid gap-4 sm:grid-cols-3">
+              <section className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 shadow-sm">
+                <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
+                  Compliant
+                </p>
+                <p className="mt-1 text-2xl font-bold text-emerald-700">
+                  {chartData[0]?.value ?? 0}
+                </p>
+                <p className="mt-0.5 text-xs text-slate-600">rules with evidence</p>
+              </section>
+              <section className="rounded-xl border border-red-200 bg-red-50/50 p-4 shadow-sm">
+                <p className="text-xs font-semibold uppercase tracking-wider text-red-700">
+                  No Evidence
+                </p>
+                <p className="mt-1 text-2xl font-bold text-red-700">
+                  {chartData[2]?.value ?? 0}
+                </p>
+                <p className="mt-0.5 text-xs text-slate-600">rules with no evidence</p>
+              </section>
+              <section className="rounded-xl border border-amber-200 bg-amber-50/50 p-4 shadow-sm">
+                <p className="text-xs font-semibold uppercase tracking-wider text-amber-700">
+                  Potential Gap
+                </p>
+                <p className="mt-1 text-2xl font-bold text-amber-700">
+                  {chartData[1]?.value ?? 0}
+                </p>
+                <p className="mt-0.5 text-xs text-slate-600">rules need review</p>
+              </section>
+            </div>
 
-            <div>
+            <div className="flex justify-end">
               <button
                 type="button"
                 onClick={handleDownloadReport}
