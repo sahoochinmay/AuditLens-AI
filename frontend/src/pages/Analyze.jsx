@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react'
 import { PieChart, Pie, Cell, Tooltip, Legend } from 'recharts'
 import { jsPDF } from 'jspdf'
 import DashboardLayout from '../components/DashboardLayout'
+import PageHeader from '../components/PageHeader'
+import { BarChart3 } from 'lucide-react'
 import { getSOPs, getLogs, analyzeCompliance } from '../services/api'
 
 const COMPLIANCE_CHART_COLORS = {
@@ -181,9 +183,12 @@ function Analyze() {
 
   return (
     <DashboardLayout>
+      <PageHeader
+        icon={BarChart3}
+        title="Compliance Analysis"
+        subtitle="Select an SOP and log file, then run analysis to get your readiness score."
+      />
       <div className="space-y-8">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Compliance Analysis</h1>
-
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <div className="flex flex-wrap items-end gap-6">
             <div className="min-w-[200px]">

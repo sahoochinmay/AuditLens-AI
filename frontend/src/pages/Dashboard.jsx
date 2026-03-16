@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import DashboardLayout from '../components/DashboardLayout'
-import { FileText, ScrollText, BarChart3, ArrowRight } from 'lucide-react'
+import PageHeader from '../components/PageHeader'
+import { LayoutDashboard, FileText, ScrollText, BarChart3, ArrowRight } from 'lucide-react'
 
 const quickLinks = [
   { to: '/sops', label: 'SOP Documents', icon: FileText, description: 'Upload and manage SOPs' },
@@ -11,16 +12,12 @@ const quickLinks = [
 function Dashboard() {
   return (
     <DashboardLayout>
+      <PageHeader
+        icon={LayoutDashboard}
+        title="Dashboard"
+        subtitle="Welcome to AuditLens AI. Upload SOPs and logs, then run compliance analysis."
+      />
       <div className="space-y-8">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-            Dashboard
-          </h1>
-          <p className="mt-1 text-slate-600">
-            Welcome to AuditLens AI. Upload SOPs and logs, then run compliance analysis.
-          </p>
-        </div>
-
         <section className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {quickLinks.map(({ to, label, icon: Icon, description }) => (
             <Link

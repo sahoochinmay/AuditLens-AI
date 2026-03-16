@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react'
 import DashboardLayout from '../components/DashboardLayout'
+import PageHeader from '../components/PageHeader'
+import { ScrollText } from 'lucide-react'
 import { uploadLogs, getLogs } from '../services/api'
 
 function Logs() {
@@ -64,9 +66,12 @@ function Logs() {
 
   return (
     <DashboardLayout>
+      <PageHeader
+        icon={ScrollText}
+        title="Log Files"
+        subtitle="Upload CSV or Excel operational logs for compliance analysis."
+      />
       <div className="space-y-8">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Log Files</h1>
-
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-lg font-semibold text-slate-900 mb-4">Upload log file</h2>
           <form onSubmit={handleUpload} className="flex flex-wrap items-end gap-4">

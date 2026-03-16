@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react'
 import DashboardLayout from '../components/DashboardLayout'
+import PageHeader from '../components/PageHeader'
+import { FileText } from 'lucide-react'
 import { uploadSOP, getSOPs } from '../services/api'
 
 function SOPs() {
@@ -64,9 +66,12 @@ function SOPs() {
 
   return (
     <DashboardLayout>
+      <PageHeader
+        icon={FileText}
+        title="SOP Documents"
+        subtitle="Upload PDF, Word, or text documents. AI will extract compliance rules."
+      />
       <div className="space-y-8">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">SOP Documents</h1>
-
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-lg font-semibold text-slate-900 mb-4">Upload SOP</h2>
           <form onSubmit={handleUpload} className="flex flex-wrap items-end gap-4">
