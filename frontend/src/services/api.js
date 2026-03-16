@@ -88,6 +88,20 @@ export async function getLogs() {
 }
 
 /**
+ * Fetch a single log with its parsed entries.
+ * @param {string} logId - Log file ID
+ * @returns {Promise} API response { log_id, file_name, file_type, upload_date, entries: [...] }
+ */
+export async function getLogWithEntries(logId) {
+  try {
+    const response = await api.get(`/logs/${logId}`)
+    return response.data
+  } catch (error) {
+    throw error.response?.data ?? error
+  }
+}
+
+/**
  * Run compliance analysis for a given SOP and log.
  * @param {string} sop_id - SOP document ID
  * @param {string} log_id - Log file ID

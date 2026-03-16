@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, UploadFile, status
 
 from db.database import connection
 from services.log_parser import parse_log_file
-from services.vector_store import create_log_index
+from services.vector_store import create_log_index, load_log_index
 
 
 router = APIRouter(prefix="/logs", tags=["logs"])
@@ -99,7 +99,7 @@ def list_logs() -> List[Dict[str, Any]]:
         with conn.cursor() as cur:
           cur.execute(
             """
-            SELECT log_id, file_name, upload_date
+            SELECT log_id, file_name, file_type, upload_date
             FROM auditlens.log_files
             ORDER BY upload_date DESC
             """
@@ -115,8 +115,57 @@ def list_logs() -> List[Dict[str, Any]]:
     {
       "log_id": str(log_id),
       "file_name": file_name,
+      "file_type": file_type,
       "upload_date": upload_date.isoformat() if upload_date is not None else None,
     }
-    for log_id, file_name, upload_date in rows
+    for log_id, file_name, file_type, upload_date in rows
   ]
+
+
+@router.get("/{log_id}")
+def get_log_with_entries(log_id: str) -> Dict[str, Any]:
+  """
+  Get a single log file with its parsed entries (from vector store).
+  """
+  try:
+    with connection() as conn:
+      with conn:
+        with conn.cursor() as cur:
+          cur.execute(
+            """
+            SELECT log_id, file_name, file_type, upload_date
+            FROM auditlens.log_files
+            WHERE log_id = %s
+            """,
+            (log_id,),
+          )
+          row = cur.fetchone()
+    if not row:
+      raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail=f"Log with id {log_id!r} not found",
+      )
+
+    log_id_val, file_name, file_type, upload_date = row
+
+    try:
+      _, log_texts = load_log_index(log_id)
+    except FileNotFoundError:
+      log_texts = []
+
+  except HTTPException:
+    raise
+  except Exception as exc:  # noqa: BLE001
+    raise HTTPException(
+      status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+      detail=f"Failed to fetch log: {exc}",
+    ) from exc
+
+  return {
+    "log_id": str(log_id_val),
+    "file_name": file_name,
+    "file_type": file_type,
+    "upload_date": upload_date.isoformat() if upload_date is not None else None,
+    "entries": list(log_texts),
+  }
 

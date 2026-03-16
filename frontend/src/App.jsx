@@ -4,6 +4,7 @@ import Dashboard from './pages/Dashboard'
 import SOPs from './pages/SOPs'
 import SOPDetail from './pages/SOPDetail'
 import Logs from './pages/Logs'
+import LogDetail from './pages/LogDetail'
 import Analyze from './pages/Analyze'
 
 function App() {
@@ -15,6 +16,7 @@ function App() {
         <Route path="/sops" element={<SOPs />} />
         <Route path="/sops/:sopId" element={<SOPDetail />} />
         <Route path="/logs" element={<Logs />} />
+        <Route path="/logs/:logId" element={<LogDetail />} />
         <Route path="/analyze" element={<Analyze />} />
       </Routes>
     </BrowserRouter>
