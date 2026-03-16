@@ -1,5 +1,7 @@
 from fastapi import FastAPI
 
+from routers.sop_router import router as sop_router
+
 app = FastAPI(
   title="AuditLens AI API",
   description=(
@@ -8,6 +10,8 @@ app = FastAPI(
   ),
   version="0.1.0",
 )
+
+app.include_router(sop_router)
 
 
 @app.get("/health")
