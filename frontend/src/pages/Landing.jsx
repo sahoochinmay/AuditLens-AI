@@ -113,8 +113,8 @@ function Landing() {
         />
       </div>
 
-      {/* Nav */}
-      <header className="border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-md sticky top-0 z-50 animate-fade-in">
+      {/* Nav - fixed so it stays visible; parent overflow-x-hidden can break sticky */}
+      <header className="fixed left-0 right-0 top-0 z-50 border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-md animate-fade-in">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <div className="flex items-center gap-2">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-400">
@@ -131,6 +131,9 @@ function Landing() {
           </Link>
         </div>
       </header>
+
+      {/* Spacer so hero content is not hidden under fixed header (header ~64px) */}
+      <div className="h-16 shrink-0" aria-hidden />
 
       {/* Hero */}
       <section className="relative px-6 pt-20 pb-24 sm:pt-28 sm:pb-36">
