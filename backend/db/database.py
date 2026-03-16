@@ -1,5 +1,6 @@
 import os
-from typing import Optional
+from contextlib import contextmanager
+from typing import Generator, Optional
 
 import psycopg2
 from dotenv import load_dotenv
@@ -12,24 +13,27 @@ _connection: Optional[psycopg2.extensions.connection] = None
 
 def get_connection() -> psycopg2.extensions.connection:
   """
-  Lazily create and return a reusable psycopg2 connection.
+  Return a new connection. Prefer using connection() context manager so the
+  connection is closed when done and not shared across requests (avoids
+  "connection cannot be re-entered recursively" under concurrent load).
   """
-  global _connection
-
-  if _connection is not None and _connection.closed == 0:
-    return _connection
-
   database_url = os.getenv("DATABASE_URL")
-
   if not database_url:
     raise RuntimeError("DATABASE_URL is not set in environment/.env")
+  return psycopg2.connect(database_url)
 
+
+@contextmanager
+def connection() -> Generator[psycopg2.extensions.connection, None, None]:
+  """
+  Yield a new connection and close it on exit. Use this in request handlers
+  so each request gets its own connection and concurrent requests don't
+  share one (which causes re-entrancy errors).
+  """
+  conn = get_connection()
   try:
-    _connection = psycopg2.connect(database_url)
-    print("PostgreSQL connection established")
-    return _connection
-  except Exception as exc:  # noqa: BLE001
-    print(f"Failed to connect to PostgreSQL: {exc}")
-    raise
+    yield conn
+  finally:
+    conn.close()
 
 

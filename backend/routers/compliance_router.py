@@ -5,7 +5,7 @@ from typing import Any, Dict, List
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel
 
-from db.database import get_connection
+from db.database import connection
 from services.compliance_engine import analyze_compliance
 
 
@@ -36,28 +36,28 @@ def analyze_compliance_endpoint(body: AnalyzeComplianceRequest) -> Dict[str, Any
             detail="log_id is required and cannot be empty",
         )
 
-    conn = get_connection()
     try:
-        with conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    "SELECT 1 FROM auditlens.sop_documents WHERE sop_id = %s",
-                    (sop_id,),
-                )
-                if cur.fetchone() is None:
-                    raise HTTPException(
-                        status_code=status.HTTP_404_NOT_FOUND,
-                        detail=f"SOP with id {sop_id!r} not found",
+        with connection() as conn:
+            with conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "SELECT 1 FROM auditlens.sop_documents WHERE sop_id = %s",
+                        (sop_id,),
                     )
-                cur.execute(
-                    "SELECT 1 FROM auditlens.log_files WHERE log_id = %s",
-                    (log_id,),
-                )
-                if cur.fetchone() is None:
-                    raise HTTPException(
-                        status_code=status.HTTP_404_NOT_FOUND,
-                        detail=f"Log file with id {log_id!r} not found",
+                    if cur.fetchone() is None:
+                        raise HTTPException(
+                            status_code=status.HTTP_404_NOT_FOUND,
+                            detail=f"SOP with id {sop_id!r} not found",
+                        )
+                    cur.execute(
+                        "SELECT 1 FROM auditlens.log_files WHERE log_id = %s",
+                        (log_id,),
                     )
+                    if cur.fetchone() is None:
+                        raise HTTPException(
+                            status_code=status.HTTP_404_NOT_FOUND,
+                            detail=f"Log file with id {log_id!r} not found",
+                        )
     except HTTPException:
         raise
     except Exception as exc:

@@ -5,7 +5,7 @@ from typing import Any, Dict, List
 
 from fastapi import APIRouter, HTTPException, UploadFile, status
 
-from db.database import get_connection
+from db.database import connection
 from services.rule_extractor import extract_rules_from_sop
 from services.sop_parser import extract_text
 
@@ -49,62 +49,61 @@ async def upload_sop(file: UploadFile) -> Dict[str, Any]:
 
   sop_id = uuid.uuid4()
 
-  conn = get_connection()
   try:
-    with conn:
-      with conn.cursor() as cur:
-        # Store the SOP document.
-        cur.execute(
-          """
-          INSERT INTO auditlens.sop_documents (
-            sop_id, sop_name, file_type, file_data
-          )
-          VALUES (%s, %s, %s, %s)
-          """,
-          (str(sop_id), filename, file_type, file_bytes),
-        )
-
-    # Extract text and rules after the SOP is stored.
-    try:
-      sop_text = extract_text(file_bytes, file_type=file_type)
-    except ValueError as exc:
-      raise HTTPException(
-        status_code=status.HTTP_400_BAD_REQUEST,
-        detail=str(exc),
-      ) from exc
-
-    rules = extract_rules_from_sop(sop_text)
-
-    rules_extracted = len(rules)
-
-    if rules_extracted:
+    with connection() as conn:
       with conn:
         with conn.cursor() as cur:
-          for rule in rules:
-            cur.execute(
-              """
-              INSERT INTO auditlens.sop_rules (
-                rule_id,
-                sop_id,
-                activity,
-                frequency,
-                threshold,
-                responsible_role,
-                severity
-              )
-              VALUES (%s, %s, %s, %s, %s, %s, %s)
-              """,
-              (
-                str(uuid.uuid4()),
-                str(sop_id),
-                rule.get("activity"),
-                rule.get("frequency"),
-                rule.get("threshold"),
-                rule.get("responsible_role"),
-                rule.get("severity"),
-              ),
+          # Store the SOP document.
+          cur.execute(
+            """
+            INSERT INTO auditlens.sop_documents (
+              sop_id, sop_name, file_type, file_data
             )
+            VALUES (%s, %s, %s, %s)
+            """,
+            (str(sop_id), filename, file_type, file_bytes),
+          )
 
+      # Extract text and rules after the SOP is stored.
+      try:
+        sop_text = extract_text(file_bytes, file_type=file_type)
+      except ValueError as exc:
+        raise HTTPException(
+          status_code=status.HTTP_400_BAD_REQUEST,
+          detail=str(exc),
+        ) from exc
+
+      rules = extract_rules_from_sop(sop_text)
+
+      rules_extracted = len(rules)
+
+      if rules_extracted:
+        with conn:
+          with conn.cursor() as cur:
+            for rule in rules:
+              cur.execute(
+                """
+                INSERT INTO auditlens.sop_rules (
+                  rule_id,
+                  sop_id,
+                  activity,
+                  frequency,
+                  threshold,
+                  responsible_role,
+                  severity
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                """,
+                (
+                  str(uuid.uuid4()),
+                  str(sop_id),
+                  rule.get("activity"),
+                  rule.get("frequency"),
+                  rule.get("threshold"),
+                  rule.get("responsible_role"),
+                  rule.get("severity"),
+                ),
+              )
   except HTTPException:
     # Let FastAPI handle HTTP errors we raised explicitly.
     raise
@@ -122,18 +121,18 @@ def list_sops() -> List[Dict[str, Any]]:
   """
   List uploaded SOP documents with basic metadata.
   """
-  conn = get_connection()
   try:
-    with conn:
-      with conn.cursor() as cur:
-        cur.execute(
-          """
-          SELECT sop_id, sop_name, file_type, upload_date
-          FROM auditlens.sop_documents
-          ORDER BY upload_date DESC
-          """
-        )
-        rows = cur.fetchall()
+    with connection() as conn:
+      with conn:
+        with conn.cursor() as cur:
+          cur.execute(
+            """
+            SELECT sop_id, sop_name, file_type, upload_date
+            FROM auditlens.sop_documents
+            ORDER BY upload_date DESC
+            """
+          )
+          rows = cur.fetchall()
   except Exception as exc:  # noqa: BLE001
     raise HTTPException(
       status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

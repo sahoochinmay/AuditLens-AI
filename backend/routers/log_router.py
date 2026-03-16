@@ -5,7 +5,7 @@ from typing import Any, Dict, List
 
 from fastapi import APIRouter, HTTPException, UploadFile, status
 
-from db.database import get_connection
+from db.database import connection
 from services.log_parser import parse_log_file
 from services.vector_store import create_log_index
 
@@ -47,17 +47,17 @@ async def upload_logs(file: UploadFile) -> Dict[str, Any]:
 
   log_id = uuid.uuid4()
 
-  conn = get_connection()
   try:
-    with conn:
-      with conn.cursor() as cur:
-        cur.execute(
-          """
-          INSERT INTO auditlens.log_files (log_id, file_name, file_type)
-          VALUES (%s, %s, %s)
-          """,
-          (str(log_id), filename, file_type),
-        )
+    with connection() as conn:
+      with conn:
+        with conn.cursor() as cur:
+          cur.execute(
+            """
+            INSERT INTO auditlens.log_files (log_id, file_name, file_type)
+            VALUES (%s, %s, %s)
+            """,
+            (str(log_id), filename, file_type),
+          )
   except Exception as exc:  # noqa: BLE001
     raise HTTPException(
       status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -93,18 +93,18 @@ def list_logs() -> List[Dict[str, Any]]:
   """
   List uploaded log files (metadata only).
   """
-  conn = get_connection()
   try:
-    with conn:
-      with conn.cursor() as cur:
-        cur.execute(
-          """
-          SELECT log_id, file_name, upload_date
-          FROM auditlens.log_files
-          ORDER BY upload_date DESC
-          """
-        )
-        rows = cur.fetchall()
+    with connection() as conn:
+      with conn:
+        with conn.cursor() as cur:
+          cur.execute(
+            """
+            SELECT log_id, file_name, upload_date
+            FROM auditlens.log_files
+            ORDER BY upload_date DESC
+            """
+          )
+          rows = cur.fetchall()
   except Exception as exc:  # noqa: BLE001
     raise HTTPException(
       status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

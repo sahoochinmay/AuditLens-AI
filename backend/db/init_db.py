@@ -1,7 +1,7 @@
 from pathlib import Path
 import sys
 
-from db.database import get_connection
+from db.database import connection
 
 
 def main() -> None:
@@ -13,11 +13,11 @@ def main() -> None:
 
   sql = schema_path.read_text(encoding="utf-8")
 
-  conn = get_connection()
   try:
-    with conn:
-      with conn.cursor() as cur:
-        cur.execute(sql)
+    with connection() as conn:
+      with conn:
+        with conn.cursor() as cur:
+          cur.execute(sql)
     print("Database initialized successfully")
   except Exception as exc:  # noqa: BLE001
     print(f"Failed to initialize database: {exc}")

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
-from db.database import get_connection
+from db.database import connection
 from services.vector_store import search_logs
 
 
@@ -14,19 +14,18 @@ def analyze_compliance(sop_id: str, log_id: str) -> List[Dict[str, Any]]:
   - Uses the FAISS index for log_id (via load_log_index / search_logs) to find evidence.
   - For each rule activity, calls search_logs(query, log_id) to get relevant log entries.
   """
-  conn = get_connection()
-
-  with conn:
-    with conn.cursor() as cur:
-      cur.execute(
-        """
-        SELECT activity, frequency, threshold, responsible_role, severity
-        FROM auditlens.sop_rules
-        WHERE sop_id = %s
-        """,
-        (sop_id,),
-      )
-      rows = cur.fetchall()
+  with connection() as conn:
+    with conn:
+      with conn.cursor() as cur:
+        cur.execute(
+          """
+          SELECT activity, frequency, threshold, responsible_role, severity
+          FROM auditlens.sop_rules
+          WHERE sop_id = %s
+          """,
+          (sop_id,),
+        )
+        rows = cur.fetchall()
 
   results: List[Dict[str, Any]] = []
 

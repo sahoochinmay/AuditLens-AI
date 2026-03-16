@@ -1,6 +1,14 @@
 import { useState, useEffect } from 'react'
+import { PieChart, Pie, Cell, Tooltip, Legend } from 'recharts'
+import { jsPDF } from 'jspdf'
 import DashboardLayout from '../components/DashboardLayout'
 import { getSOPs, getLogs, analyzeCompliance } from '../services/api'
+
+const COMPLIANCE_CHART_COLORS = {
+  compliant: '#22c55e',
+  potential_gap: '#eab308',
+  no_evidence: '#dc2626',
+}
 
 function Analyze() {
   const [sops, setSops] = useState([])
@@ -58,6 +66,115 @@ function Analyze() {
     if (status === 'potential_gap') return 'bg-amber-100 text-amber-800'
     if (status === 'no_evidence') return 'bg-red-100 text-red-800'
     return 'bg-gray-100 text-gray-800'
+  }
+
+  function computeReadinessScore(analysisResults) {
+    if (!Array.isArray(analysisResults)) return 100
+    let score = 100
+    for (const row of analysisResults) {
+      if (row.status === 'potential_gap') score -= 8
+      else if (row.status === 'no_evidence') score -= 20
+    }
+    return Math.max(0, score)
+  }
+
+  function scoreColorClass(score) {
+    if (score > 85) return 'text-green-600'
+    if (score >= 60 && score <= 85) return 'text-yellow-600'
+    return 'text-red-600'
+  }
+
+  function generateCAPA(status, rule) {
+    if (status === 'potential_gap') {
+      return 'Recommended CAPA: Review this activity and perform corrective action to ensure the SOP requirement is met.'
+    }
+    if (status === 'no_evidence') {
+      return 'Recommended CAPA: Verify documentation and ensure this activity is properly recorded in operational logs.'
+    }
+    if (status === 'compliant') {
+      return 'No action required.'
+    }
+    return ''
+  }
+
+  function getComplianceChartData(analysisResults) {
+    if (!Array.isArray(analysisResults)) {
+      return [
+        { name: 'Compliant', value: 0 },
+        { name: 'Potential Gap', value: 0 },
+        { name: 'No Evidence', value: 0 },
+      ]
+    }
+    let compliantCount = 0
+    let gapCount = 0
+    let noEvidenceCount = 0
+    for (const row of analysisResults) {
+      if (row.status === 'compliant') compliantCount += 1
+      else if (row.status === 'potential_gap') gapCount += 1
+      else if (row.status === 'no_evidence') noEvidenceCount += 1
+    }
+    return [
+      { name: 'Compliant', value: compliantCount },
+      { name: 'Potential Gap', value: gapCount },
+      { name: 'No Evidence', value: noEvidenceCount },
+    ]
+  }
+
+  function handleDownloadReport() {
+    if (results === null) return
+    const doc = new jsPDF()
+    const margin = 20
+    const lineHeight = 7
+    let y = 20
+
+    doc.setFontSize(18)
+    doc.text('AuditLens AI Compliance Report', margin, y)
+    y += lineHeight + 4
+
+    doc.setFontSize(11)
+    const sopName = sops.find((s) => s.sop_id === selectedSopId)?.sop_name ?? selectedSopId
+    const logName = logs.find((l) => l.log_id === selectedLogId)?.file_name ?? selectedLogId
+    doc.text(`SOP: ${sopName}`, margin, y)
+    y += lineHeight
+    doc.text(`Log file: ${logName}`, margin, y)
+    y += lineHeight + 4
+
+    const score = computeReadinessScore(results)
+    doc.text(`Inspection Readiness Score: ${score} / 100`, margin, y)
+    y += lineHeight + 4
+
+    const chartData = getComplianceChartData(results)
+    doc.text('Compliance Summary:', margin, y)
+    y += lineHeight
+    chartData.forEach((item) => {
+      doc.text(`  ${item.name}: ${item.value}`, margin, y)
+      y += lineHeight
+    })
+    y += 4
+
+    doc.text('Detailed Results:', margin, y)
+    y += lineHeight + 2
+
+    doc.setFontSize(9)
+    results.forEach((row, idx) => {
+      if (y > 270) {
+        doc.addPage()
+        y = 20
+      }
+      doc.text(`Rule: ${(row.rule || '—').substring(0, 80)}${(row.rule || '').length > 80 ? '…' : ''}`, margin, y)
+      y += lineHeight
+      doc.text(`Status: ${formatStatus(row.status)}`, margin, y)
+      y += lineHeight
+      const capa = generateCAPA(row.status, row.rule)
+      const capaLines = doc.splitTextToSize(capa, 170)
+      capaLines.forEach((line) => {
+        doc.text(line, margin, y)
+        y += lineHeight - 1
+      })
+      y += 3
+    })
+
+    doc.save('audit_report.pdf')
   }
 
   return (
@@ -123,9 +240,51 @@ function Analyze() {
         )}
 
         {results !== null && (
-          <section className="bg-white shadow rounded-lg p-6">
-            <h2 className="text-lg font-semibold text-gray-800 mb-4">Results</h2>
-            {results.length === 0 ? (
+          <>
+            <section className="bg-white shadow rounded-lg p-6 mb-6">
+              <h2 className="text-lg font-semibold text-gray-800 mb-2">Inspection Readiness Score</h2>
+              <p className={`text-4xl font-bold ${scoreColorClass(computeReadinessScore(results))}`}>
+                {computeReadinessScore(results)} / 100
+              </p>
+            </section>
+
+            <section className="bg-white shadow rounded-lg p-6 mb-6">
+              <h2 className="text-lg font-semibold text-gray-800 mb-4">Compliance Distribution</h2>
+              <div className="flex justify-center">
+                <PieChart width={360} height={300}>
+                  <Pie
+                    data={getComplianceChartData(results)}
+                    cx="50%"
+                    cy="50%"
+                    labelLine={false}
+                    outerRadius={100}
+                    dataKey="value"
+                  >
+                    {getComplianceChartData(results).map((entry, index) => {
+                      const colorKey = index === 0 ? 'compliant' : index === 1 ? 'potential_gap' : 'no_evidence'
+                      return <Cell key={entry.name} fill={COMPLIANCE_CHART_COLORS[colorKey]} />
+                    })}
+                  </Pie>
+                  <Tooltip />
+                  <Legend />
+                </PieChart>
+              </div>
+            </section>
+
+            <div className="mb-6">
+              <button
+                type="button"
+                onClick={handleDownloadReport}
+                disabled={results === null}
+                className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
+              >
+                Download Audit Report
+              </button>
+            </div>
+
+            <section className="bg-white shadow rounded-lg p-6">
+              <h2 className="text-lg font-semibold text-gray-800 mb-4">Results</h2>
+              {results.length === 0 ? (
               <p className="text-gray-500">No rules to display for this SOP.</p>
             ) : (
               <div className="overflow-x-auto">
@@ -140,6 +299,9 @@ function Analyze() {
                       </th>
                       <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wider py-3 pr-4">
                         Evidence Found
+                      </th>
+                      <th className="text-left text-xs font-semibold text-gray-600 uppercase tracking-wider py-3 pr-4">
+                        CAPA Recommendation
                       </th>
                     </tr>
                   </thead>
@@ -161,13 +323,17 @@ function Analyze() {
                             ? row.evidence_found.join(' • ')
                             : '—'}
                         </td>
+                        <td className="py-3 pr-4 text-sm text-gray-600">
+                          {generateCAPA(row.status, row.rule)}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             )}
-          </section>
+            </section>
+          </>
         )}
       </div>
     </DashboardLayout>
