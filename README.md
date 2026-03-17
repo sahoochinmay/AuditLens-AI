@@ -4,7 +4,14 @@ AI-powered SOP compliance and inspection readiness platform. It ingests **Standa
 
 ---
 
-## Architecture
+## Documentation
+
+- **[Architecture](docs/ARCHITECTURE.md)** — Layers, backend structure (routers, services, DB), frontend, compliance engine logic, and configuration.
+- **[Data flow](docs/DATA_FLOW.md)** — Step-by-step flows for SOP upload, log upload, and compliance analysis (with ASCII diagrams).
+
+---
+
+## Architecture (overview)
 
 | Layer       | Tech                         | Role                                                                 |
 |------------|------------------------------|----------------------------------------------------------------------|
